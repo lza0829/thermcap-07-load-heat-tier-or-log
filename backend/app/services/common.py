@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 微秒精度 UTC ISO 串：同秒内的加压行 / 拓印 / 回执也能按时间严格排序。
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z"
 
 
 def row_dict(row) -> dict:

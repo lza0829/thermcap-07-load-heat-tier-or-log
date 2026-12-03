@@ -80,3 +80,124 @@ th { color: var(--muted); font-weight: 500; }
 .ok { color: var(--ok); }
 .bad { color: var(--bad); }
 .err { color: var(--bad); margin-top: 8px; font-size: 12px; }
+
+/* ===== 负载计数对探温 · 负载册7 ===== */
+.pin-head {
+  border-color: rgba(232, 163, 61, 0.55);
+  background: linear-gradient(160deg, rgba(217, 119, 58, 0.16), var(--card) 55%);
+  margin-bottom: 12px;
+}
+.pin-marker { font-size: 13px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.marker-token {
+  font-family: var(--font-display); color: var(--heat2); font-size: 16px;
+  border: 1px solid var(--heat); border-radius: 6px; padding: 2px 8px; background: rgba(217,119,58,0.12);
+}
+.pin-listen-tag { color: var(--ok); font-size: 12px; }
+.pin-text {
+  margin-top: 8px; font-size: 12.5px; line-height: 1.7; color: var(--ink);
+  border-left: 3px solid var(--heat); padding: 6px 10px; background: rgba(13, 31, 24, 0.6); border-radius: 0 8px 8px 0;
+}
+.control-row .delta-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.control-row .delta-label input { width: 84px; }
+
+.book7 { border-color: rgba(232, 163, 61, 0.45); box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+.tag-marker {
+  float: right; font-size: 11px; font-family: var(--font-mono); color: #1a1008;
+  background: var(--heat2); border-radius: 999px; padding: 2px 10px; font-weight: 700;
+}
+.tag-listen {
+  display: inline-block; margin-left: 10px; font-size: 11px; font-weight: 500;
+  color: var(--ok); border: 1px solid rgba(125,186,122,0.5); border-radius: 999px; padding: 2px 10px;
+}
+.tag-listen.small { margin-left: 0; padding: 1px 8px; }
+
+.bag-rope { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.rope-knot {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--rope);
+  box-shadow: 0 0 0 3px rgba(0,0,0,0.25), inset 0 -2px 3px rgba(0,0,0,0.35); flex: none;
+}
+.rope-line {
+  flex: 1; height: 7px; border-radius: 999px; background: var(--rope);
+  box-shadow: inset 0 1px 2px rgba(255,255,255,0.35), 0 1px 2px rgba(0,0,0,0.4);
+  position: relative; overflow: hidden;
+}
+.rope-line::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 4px, transparent 4px 8px);
+}
+.rope-word { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+.four-cells { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-top: 6px; }
+.four-cells.compact { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.cell {
+  background: rgba(13, 31, 24, 0.62); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  min-width: 0;
+}
+.cell-label { font-size: 12px; color: var(--heat2); font-family: var(--font-display); margin-bottom: 6px; }
+.cell-value { font-size: 26px; font-family: var(--font-display); line-height: 1.15; word-break: break-all; }
+.cell-value.receipt { font-size: 19px; }
+.cell-sub { font-size: 13px; color: var(--muted); font-family: var(--font-mono); margin-left: 4px; }
+.cell-note { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.badge {
+  display: inline-block; margin-top: 8px; font-size: 11px; border-radius: 999px; padding: 2px 9px;
+  border: 1px solid var(--line); color: var(--ink); background: rgba(28,59,48,0.8);
+}
+.badge.ok { color: var(--ok); border-color: rgba(125,186,122,0.5); }
+.badge.bad { color: var(--bad); border-color: rgba(224,122,106,0.55); background: rgba(224,122,106,0.12); }
+.stamp-line {
+  margin-top: 12px; font-size: 11.5px; line-height: 1.8; display: flex; flex-wrap: wrap; gap: 4px 18px;
+  border-top: 1px dashed var(--line); padding-top: 10px;
+}
+.btn-link { text-decoration: none; display: inline-block; }
+.btn-link.primary {
+  background: linear-gradient(135deg, var(--heat), #a85a2a); color: #1a1008;
+  border-radius: 8px; padding: 8px 12px; font-weight: 700; font-size: 12px;
+}
+.paper-last-cell {
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
+}
+.paper-last-cell .pin-text { margin-top: 6px; }
+
+.duipai-cells { margin-top: 12px; }
+.three-grid { margin-top: 4px; }
+.mini-cell { background: rgba(13,31,24,0.5); padding: 12px; }
+.mini-cell .metric { font-size: 24px; }
+.mini-cell button { margin-top: 8px; }
+
+.bags-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 12px; }
+.bag { position: relative; }
+.bag-qianci { border-color: rgba(79, 157, 222, 0.55); box-shadow: 0 10px 26px rgba(30, 90, 160, 0.18); }
+.bag-half { border-color: rgba(169, 139, 232, 0.5); }
+.bag-secondary { border-color: var(--line); }
+.bag-head-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.bag-head-line .metric { font-size: 24px; }
+.bag-note { margin-top: 8px; line-height: 1.6; }
+.water-bar > i { background: linear-gradient(90deg, #6f5bd0, #a98be8); }
+.side-diff { margin-top: 8px; font-size: 13px; }
+.diff-zero { color: var(--ok); font-size: 18px; font-family: var(--font-display); }
+
+.receipt-nail { border-color: rgba(125, 186, 122, 0.4); }
+.result-line { font-size: 22px; font-family: var(--font-display); font-weight: 700; margin: 4px 0 10px; }
+
+.probe-frame-row { align-items: center; }
+.frame-tag {
+  font-size: 12px; color: var(--heat2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 12px; background: rgba(13,31,24,0.6);
+}
+.trail-same-side table tr.row-press td:first-child { box-shadow: inset 3px 0 0 var(--heat); }
+.trail-same-side table tr.row-receipt td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+.trail-same-side table tr.row-qianci td:first-child { box-shadow: inset 3px 0 0 #4F9DDE; }
+.trail-same-side table tr.row-rollback td:first-child { box-shadow: inset 3px 0 0 #a98be8; }
+.lane-tag {
+  font-size: 10.5px; border-radius: 6px; padding: 2px 7px; white-space: nowrap;
+  border: 1px solid var(--line);
+}
+.lane-press { color: var(--heat2); border-color: rgba(232,163,61,0.5); background: rgba(217,119,58,0.1); }
+.lane-receipt { color: var(--ok); border-color: rgba(125,186,122,0.5); background: rgba(125,186,122,0.1); }
+.detail-cell { word-break: break-all; }
+.verify-book .tag-marker { float: none; margin-left: 8px; }
+
+@media (max-width: 640px) {
+  .tag-marker { float: none; display: inline-block; margin: 0 0 6px; }
+  .rope-word { white-space: normal; }
+}

@@ -32,10 +32,10 @@ def max_probe_c(conn: sqlite3.Connection, board_id: int) -> float:
     return float(row["c"] or 0.0)
 
 
-def add_event(conn: sqlite3.Connection, board_id: int, kind: str, detail: str = "") -> None:
+def add_event(conn: sqlite3.Connection, board_id: int, kind: str, detail: str = "", at: str | None = None) -> None:
     conn.execute(
         "INSERT INTO events(board_id, kind, detail, at) VALUES (?,?,?,?)",
-        (board_id, kind, detail, now()),
+        (board_id, kind, detail, at or now()),
     )
 
 

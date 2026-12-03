@@ -111,5 +111,63 @@ def init_schema(conn: sqlite3.Connection) -> None:
           value TEXT NOT NULL,
           PRIMARY KEY(board_id, key)
         );
+        CREATE TABLE IF NOT EXISTS load_counter (
+          board_id INTEGER PRIMARY KEY,
+          press_count INTEGER NOT NULL DEFAULT 0,
+          press_total INTEGER NOT NULL DEFAULT 0,
+          last_before INTEGER NOT NULL DEFAULT 0,
+          last_after INTEGER NOT NULL DEFAULT 0,
+          last_delta INTEGER NOT NULL DEFAULT 0,
+          last_press_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS load_book (
+          id INTEGER PRIMARY KEY,
+          board_id INTEGER NOT NULL,
+          bag TEXT NOT NULL,
+          title TEXT NOT NULL,
+          marker TEXT NOT NULL DEFAULT '',
+          rope_color TEXT NOT NULL DEFAULT '',
+          rope_label TEXT NOT NULL DEFAULT '',
+          count_value INTEGER NOT NULL DEFAULT 0,
+          threshold INTEGER NOT NULL DEFAULT 7,
+          max_celsius REAL,
+          receipt TEXT NOT NULL DEFAULT '',
+          receipt_ok INTEGER NOT NULL DEFAULT 0,
+          receipt_payload TEXT NOT NULL DEFAULT '',
+          tier_name TEXT NOT NULL DEFAULT '',
+          listen_mode TEXT NOT NULL DEFAULT '次数',
+          stamp_at TEXT NOT NULL DEFAULT '',
+          receipt_at TEXT NOT NULL DEFAULT '',
+          last_press_at TEXT NOT NULL DEFAULT '',
+          half_state TEXT NOT NULL DEFAULT '',
+          water_pct INTEGER NOT NULL DEFAULT 0,
+          note TEXT NOT NULL DEFAULT '',
+          updated_at TEXT NOT NULL,
+          UNIQUE(board_id, bag)
+        );
         '''
     )
+    _ensure_columns(
+        conn,
+        "write_log",
+        {
+            "listen_mode": "TEXT NOT NULL DEFAULT '次数'",
+            "count_at_write": "INTEGER NOT NULL DEFAULT 0",
+            "max_c_at_write": "REAL NOT NULL DEFAULT 0",
+        },
+    )
+    _ensure_columns(
+        conn,
+        "load_log",
+        {
+            "count_before": "INTEGER NOT NULL DEFAULT 0",
+            "count_after": "INTEGER NOT NULL DEFAULT 0",
+        },
+    )
+
+
+def _ensure_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
+    existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    for name, decl in columns.items():
+        if name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")

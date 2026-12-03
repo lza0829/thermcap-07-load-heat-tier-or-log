@@ -13,19 +13,20 @@ import Half from "./pages/Half";
 import Verify from "./pages/Verify";
 import Force from "./pages/Force";
 
+// 题面页序：负载加压、探温、档位、许写、烫迹 居前；其余页殿后。
 const links = [
-  ["/", "探温"],
-  ["/tier", "档位"],
-  ["/admit", "许写"],
-  ["/load", "负载"],
-  ["/cool", "冷却"],
-  ["/budget", "预算"],
-  ["/board", "板芯"],
-  ["/rules", "温规"],
-  ["/trail", "烫迹"],
-  ["/half", "半烫"],
-  ["/verify", "烫核"],
-  ["/force", "急冷"]
+  ["/load", "负载", false],
+  ["/", "探温", true],
+  ["/tier", "档位", false],
+  ["/admit", "许写", false],
+  ["/trail", "烫迹", false],
+  ["/cool", "冷却", false],
+  ["/budget", "预算", false],
+  ["/board", "板芯", false],
+  ["/rules", "温规", false],
+  ["/half", "半烫", false],
+  ["/verify", "烫核", false],
+  ["/force", "急冷", false],
 ];
 
 export default function App() {
@@ -35,12 +36,21 @@ export default function App() {
         <div className="brand-mark">烫</div>
         <div>
           <div className="brand-name">烫限匣</div>
-          <div className="brand-sub">芯片发烫就降档限写，凉了再恢复。探温、档位、许写回执和热预算必须对得上。</div>
+          <div className="brand-sub">
+            芯片发烫就降档限写，凉了再恢复。本题记号「负载计数对探温」：负载册7 四格同窗，
+            计数与探温分叉一次只听一种，回执、档名、烫迹、烫核同刷对拍。
+          </div>
         </div>
       </header>
-      <nav className="topnav">
-        {links.map(([to, label]) => (
-          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => (isActive ? "on" : "")}>
+      <nav className="topnav" data-testid="topnav">
+        {links.map(([to, label, end]) => (
+          <NavLink
+            key={to + label}
+            to={to}
+            end={end}
+            className={({ isActive }) => (isActive ? "on" : "")}
+            data-testid={`nav-${label}`}
+          >
             {label}
           </NavLink>
         ))}

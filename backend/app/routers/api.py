@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from app.db import db
 from app.services.common import now, row_dict
 from app.services import thermal as th
+from app.services import loadbook as lb
 
 router = APIRouter()
 
@@ -43,6 +44,10 @@ class InflightIn(BaseModel):
 class InflightFinishIn(BaseModel):
     id: int
     success: bool = True
+
+
+class HalfRollbackIn(BaseModel):
+    pass
 
 
 @router.get("/探温")
@@ -89,38 +94,90 @@ def list_writes():
 
 @router.post("/许写")
 def do_write(body: WriteIn):
+    """负载计数对探温：本题钉死只听负载次数（见 services/loadbook.py）。
+
+    写前先把加压计数与最高温拓印进负载记7；仲裁只出一种听法口径：
+    计数>=7 → 成功落点（探温再高、档位如何都只作旁读/抄档名）；
+    计数<7 → 按次数拒写，不改落点、不扣预算。
+    """
     with db() as conn:
         bid = th.active_board_id(conn)
+        lb.ensure_task7_state(conn)
         tier = th.get_tier(conn, bid)
-        left, _cap = th.get_budget(conn, bid)
         rules = th.get_rules(conn)
+        up = float(rules["up_celsius"]) if rules else 70.0
         cost = int(rules["write_cost"]) if rules else 5
-        result = "成功"
-        if tier == "停写":
-            result = "失败:停写档"
-        elif tier == "只读":
-            result = "失败:只读档拒写"
+
+        stamp = lb.stamp_pre_write(conn, bid)
+        count = int(stamp["计数"])
+        max_c = float(stamp["最高温"])
+        decision = lb.decide(lb.LISTEN_MODE, count, lb.COUNT_THRESHOLD, max_c, up)
+
+        left, _cap = th.get_budget(conn, bid)
+        landed = False
+        if not decision["ok"]:
+            # 次数听法下的欠次拒写：温度过阈也不改判，更不能顺手落点。
+            result = decision["result"]
+            left_after = left
         elif left < cost:
             result = "失败:预算不足"
+            left_after = left
         else:
-            left2 = left - cost
+            left_after = left - cost
             conn.execute(
-                "UPDATE budget SET points_left=? WHERE board_id=?", (left2, bid)
+                "UPDATE budget SET points_left=? WHERE board_id=?", (left_after, bid)
             )
             conn.execute(
                 "INSERT INTO store_kv(board_id, key, value) VALUES (?,?,?) "
                 "ON CONFLICT(board_id, key) DO UPDATE SET value=excluded.value",
                 (bid, "样本", body.payload),
             )
-            left = left2
+            landed = True
+            result = "成功"
+
         conn.execute(
-            "INSERT INTO write_log(board_id, payload, result, tier_seen, budget_after, at) "
-            "VALUES (?,?,?,?,?,?)",
-            (bid, body.payload, result, tier, left if result.startswith("成功") else left, now()),
+            "INSERT INTO write_log("
+            "board_id, payload, result, tier_seen, budget_after, at, "
+            "listen_mode, count_at_write, max_c_at_write) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                bid,
+                body.payload,
+                result,
+                tier,
+                left_after,
+                now(),
+                lb.LISTEN_MODE,
+                count,
+                round(max_c, 2),
+            ),
         )
-        th.add_event(conn, bid, "许写", f"{result}|{body.payload}")
+        lb.save_receipt(
+            conn, bid, result, result == "成功", body.payload, tier, count, max_c
+        )
+        th.add_event(
+            conn,
+            bid,
+            "许写",
+            f"{result}|{body.payload}|记号={lb.MARKER}|听法={lb.LISTEN_MODE}"
+            f"|计数={count}/{lb.COUNT_THRESHOLD}|最高={max_c:.1f}|档名={tier}",
+        )
         th.refresh_verify(conn, bid)
-        return {"结果": result, "档位": tier, "预算余": left}
+        return {
+            "结果": result,
+            "档位": tier,
+            "预算余": left_after,
+            "听法": lb.LISTEN_MODE,
+            "听法原文": lb.LISTEN_TEXT,
+            "记号": lb.MARKER,
+            "计数": count,
+            "次数阈": lb.COUNT_THRESHOLD,
+            "次数阈原文": lb.THRESHOLD_TEXT,
+            "最高温": round(max_c, 2),
+            "温过升档阈": bool(max_c >= up),
+            "落点成功": landed,
+            "册7四格": lb.four_cells(conn, bid),
+        }
 
 
 @router.get("/负载")
@@ -133,6 +190,21 @@ def list_load():
         return {"板芯": bid, "记录": [row_dict(r) for r in rows]}
 
 
+@router.get("/负载册7")
+def get_load_book7():
+    """负载册7 整屏：四格同窗 + 欠次7甲分袋 + 负载半7水位 + 副芯旁读。"""
+    with db() as conn:
+        bid = th.active_board_id(conn)
+        return lb.snapshot(conn, bid)
+
+
+@router.post("/负载册/欠次7甲/对拍")
+def qianci7_duipai():
+    """第三格核对：欠次7甲对照袋按同一听法重新对拍（固定 6/7，必为欠次拒写）。"""
+    with db() as conn:
+        return lb.run_qianci_control(conn)
+
+
 @router.post("/负载/加压")
 def load_up(body: LoadIn):
     with db() as conn:
@@ -142,11 +214,28 @@ def load_up(body: LoadIn):
             "UPDATE probes SET celsius = celsius + ?, at=? WHERE board_id=? AND alive='是'",
             (delta, now(), bid),
         )
+        tr = lb.bump_press(conn, bid)
         conn.execute(
-            "INSERT INTO load_log(board_id, action, delta_c, result, at) VALUES (?,?,?,?,?)",
-            (bid, "加压", delta, "成功", now()),
+            "INSERT INTO load_log("
+            "board_id, action, delta_c, result, at, count_before, count_after) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (
+                bid,
+                "加压",
+                delta,
+                "成功",
+                tr["时间"],
+                tr["计数前"],
+                tr["计数后"],
+            ),
         )
-        th.add_event(conn, bid, "加压", f"+{delta}")
+        th.add_event(
+            conn,
+            bid,
+            "加压",
+            f"+{delta}|计数{tr['计数前']}→{tr['计数后']}（差{tr['计数差']:+d}）",
+            at=tr["时间"],
+        )
         th.maybe_auto_tier(conn, bid)
         # start cool clock if heated
         cool_sec = int(th.get_rules(conn)["cool_seconds"])
@@ -154,7 +243,11 @@ def load_up(body: LoadIn):
             "UPDATE cool_state SET remain_sec=? WHERE board_id=?", (cool_sec, bid)
         )
         th.refresh_verify(conn, bid)
-        return {"最高": th.max_probe_c(conn, bid), "档位": th.get_tier(conn, bid)}
+        return {
+            "最高": th.max_probe_c(conn, bid),
+            "档位": th.get_tier(conn, bid),
+            **tr,
+        }
 
 
 @router.post("/负载/卸压")
@@ -166,14 +259,51 @@ def load_down(body: LoadIn):
             "UPDATE probes SET celsius = MAX(20.0, celsius - ?), at=? WHERE board_id=? AND alive='是'",
             (delta, now(), bid),
         )
+        tr = lb.rollback_press(conn, bid, steps=1)
         conn.execute(
-            "INSERT INTO load_log(board_id, action, delta_c, result, at) VALUES (?,?,?,?,?)",
-            (bid, "卸压", -delta, "成功", now()),
+            "INSERT INTO load_log("
+            "board_id, action, delta_c, result, at, count_before, count_after) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (
+                bid,
+                "卸压",
+                -delta,
+                "成功",
+                tr["时间"],
+                tr["计数前"],
+                tr["计数后"],
+            ),
         )
-        th.add_event(conn, bid, "卸压", f"-{delta}")
+        th.add_event(
+            conn,
+            bid,
+            "卸压",
+            f"-{delta}|计数{tr['计数前']}→{tr['计数后']}（差{tr['计数差']:+d}）",
+            at=tr["时间"],
+        )
         th.maybe_auto_tier(conn, bid)
         th.refresh_verify(conn, bid)
-        return {"最高": th.max_probe_c(conn, bid), "档位": th.get_tier(conn, bid)}
+        return {"最高": th.max_probe_c(conn, bid), "档位": th.get_tier(conn, bid), **tr}
+
+
+@router.post("/负载/半截回退")
+def load_half_rollback(body: HalfRollbackIn | None = None):
+    """半截加压整段回退：未到次数阈时把负载半7水位与有效计数归零。"""
+    with db() as conn:
+        bid = th.active_board_id(conn)
+        try:
+            tr = lb.half_rollback(conn, bid)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        th.add_event(
+            conn,
+            bid,
+            "半截回退",
+            f"负载半7水位归零|计数{tr['计数前']}→{tr['计数后']}",
+            at=tr["时间"],
+        )
+        th.refresh_verify(conn, bid)
+        return {"回退": tr, "册7": lb.four_cells(conn, bid)}
 
 
 @router.get("/冷却")
@@ -369,6 +499,9 @@ def get_verify():
             "档位": th.get_tier(conn, bid),
             "最高": th.max_probe_c(conn, bid),
             "预算": th.get_budget(conn, bid),
+            "册7四格": lb.four_cells(conn, bid),
+            "记号": lb.MARKER,
+            "听法": lb.LISTEN_MODE,
         }
 
 
